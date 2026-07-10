@@ -1,154 +1,92 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { Organism, TimelineEvent, CivilizationStats, Mission, NodeStatus } from '@/types';
-import { generateOrganisms, generateConnections } from '@/data/organisms';
-import { generateRandomEvent, generateInitialEvents } from '@/data/events';
-import { SIMULATION, ROLES, TASKS } from '@/lib/constants';
+import type { Organism, TimelineEvent, CivilizationStats, Mission } from '@/types';
 
-const STATUSES: NodeStatus[] = ['idle', 'working', 'leader', 'sleeping', 'learning'];
+// Default initial state while connecting
+const DEFAULT_STATS: CivilizationStats = {
+  population: 0,
+  births: 0,
+  deaths: 0,
+  activeColonies: 0,
+  evolutionScore: 0,
+  avgReputation: 0,
+  successRate: 0,
+};
 
-function rand(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function pickRandom<T>(arr: readonly T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
+const DEFAULT_MISSION: Mission = {
+  goal: '',
+  status: 'initializing',
+  generation: 1,
+  population: 0,
+  evolutionScore: 0,
+};
 
 export function useSimulation(missionGoal: string) {
   const [organisms, setOrganisms] = useState<Organism[]>([]);
   const [connections, setConnections] = useState<{ id: string; source: string; target: string }[]>([]);
   const [events, setEvents] = useState<TimelineEvent[]>([]);
-  const [stats, setStats] = useState<CivilizationStats>({
-    population: 0,
-    births: 0,
-    deaths: 0,
-    activeColonies: 3,
-    evolutionScore: 0,
-    avgReputation: 0,
-    successRate: 72,
-  });
-  const [mission, setMission] = useState<Mission>({
-    goal: missionGoal,
-    status: 'initializing',
-    generation: 1,
-    population: 0,
-    evolutionScore: 0,
-  });
+  const [stats, setStats] = useState<CivilizationStats>(DEFAULT_STATS);
+  const [mission, setMission] = useState<Mission>({ ...DEFAULT_MISSION, goal: missionGoal });
   const [selectedOrganism, setSelectedOrganism] = useState<Organism | null>(null);
+  
   const [isPaused, setIsPaused] = useState(false);
+  const [isConnected, setIsConnected] = useState(false);
+  
+  const wsRef = useRef<WebSocket | null>(null);
 
-  const birthCount = useRef(0);
-  const deathCount = useRef(0);
-  const generationRef = useRef(1);
-
-  // Initialize
+  // Initialize connection and WebSocket
   useEffect(() => {
-    const orgs = generateOrganisms();
-    const conns = generateConnections(orgs);
-    const initialEvents = generateInitialEvents();
+    // 1. Send mission start
+    fetch('http://localhost:8000/mission/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ goal: missionGoal })
+    }).catch(err => console.error("Failed to start mission on backend", err));
 
-    setOrganisms(orgs);
-    setConnections(conns);
-    setEvents(initialEvents);
-    birthCount.current = orgs.length;
+    // 2. Connect WebSocket
+    const ws = new WebSocket('ws://localhost:8000/ws');
+    wsRef.current = ws;
 
-    setStats(prev => ({
-      ...prev,
-      population: orgs.length,
-      births: orgs.length,
-      avgReputation: Math.round(orgs.reduce((sum, o) => sum + o.reputation, 0) / orgs.length),
-    }));
+    ws.onopen = () => {
+      setIsConnected(true);
+      console.log('Connected to OpenSwarm Backend');
+    };
 
-    setMission(prev => ({
-      ...prev,
-      population: orgs.length,
-      status: 'evolving',
-    }));
-  }, []);
+    ws.onmessage = (event) => {
+      // If paused, ignore updates to freeze the UI
+      if (isPaused) return;
 
-  // Simulation tick — update organisms
-  useEffect(() => {
-    if (isPaused || organisms.length === 0) return;
-
-    const interval = setInterval(() => {
-      setOrganisms(prev => {
-        return prev.map(org => {
-          const shouldUpdate = Math.random() < 0.3;
-          if (!shouldUpdate) return org;
-
-          const newStatus = Math.random() < 0.15 ? pickRandom(STATUSES) : org.status;
-          const energyDelta = rand(-10, 10);
-          const repDelta = rand(-3, 5);
-
-          return {
-            ...org,
-            status: newStatus,
-            energy: Math.max(5, Math.min(100, org.energy + energyDelta)),
-            reputation: Math.max(0, Math.min(100, org.reputation + repDelta)),
-            currentTask: Math.random() < 0.1 ? pickRandom(TASKS) : org.currentTask,
-            role: Math.random() < 0.03 ? pickRandom(ROLES) : org.role,
-            x: org.x + (Math.random() - 0.5) * SIMULATION.driftAmount,
-            y: org.y + (Math.random() - 0.5) * SIMULATION.driftAmount,
-          };
+      try {
+        const state = JSON.parse(event.data);
+        
+        setOrganisms(state.organisms || []);
+        setConnections(state.connections || []);
+        setEvents(state.events || []);
+        if (state.stats) setStats(state.stats);
+        if (state.mission) setMission(state.mission);
+        
+        // Update selected organism to reflect backend changes
+        setSelectedOrganism(current => {
+          if (!current) return null;
+          const updated = state.organisms.find((o: Organism) => o.id === current.id);
+          return updated ? { ...updated } : current;
         });
-      });
-
-      // Update selected organism if it changed
-      setSelectedOrganism(prev => {
-        if (!prev) return null;
-        return null; // Will be re-selected from updated organisms
-      });
-    }, SIMULATION.updateInterval);
-
-    return () => clearInterval(interval);
-  }, [isPaused, organisms.length]);
-
-  // Generate events
-  useEffect(() => {
-    if (isPaused) return;
-
-    const interval = setInterval(() => {
-      const newEvent = generateRandomEvent();
-      setEvents(prev => [...prev.slice(-50), newEvent]);
-
-      // Occasionally update stats
-      if (Math.random() < 0.3) {
-        birthCount.current += rand(0, 2);
-        deathCount.current += rand(0, 1);
-
-        if (Math.random() < 0.1) {
-          generationRef.current += 1;
-        }
-
-        setStats(prev => ({
-          ...prev,
-          births: birthCount.current,
-          deaths: deathCount.current,
-          population: SIMULATION.nodeCount + birthCount.current - deathCount.current,
-          activeColonies: rand(2, 8),
-          evolutionScore: Math.min(100, prev.evolutionScore + rand(0, 2)),
-          avgReputation: rand(40, 75),
-          successRate: rand(65, 95),
-        }));
-
-        setMission(prev => ({
-          ...prev,
-          generation: generationRef.current,
-          population: SIMULATION.nodeCount + birthCount.current - deathCount.current,
-          evolutionScore: Math.min(100, prev.evolutionScore + rand(0, 2)),
-          status: generationRef.current > 5
-            ? 'thriving'
-            : generationRef.current > 10
-              ? 'transcending'
-              : 'evolving',
-        }));
+        
+      } catch (err) {
+        console.error("Failed to parse WebSocket message", err);
       }
-    }, SIMULATION.eventInterval);
+    };
 
-    return () => clearInterval(interval);
-  }, [isPaused]);
+    ws.onclose = () => {
+      setIsConnected(false);
+      console.log('Disconnected from OpenSwarm Backend');
+    };
+
+    return () => {
+      ws.close();
+    };
+  }, [missionGoal, isPaused]);
 
   const selectOrganism = useCallback((id: string) => {
     setOrganisms(current => {
@@ -170,6 +108,7 @@ export function useSimulation(missionGoal: string) {
     mission,
     selectedOrganism,
     isPaused,
+    isConnected,
     selectOrganism,
     togglePause,
   };
