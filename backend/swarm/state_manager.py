@@ -58,3 +58,6 @@ class CivilizationStateManager:
     def remove_connection(self, ws: WebSocket):
         if ws in self.active_websockets:
             self.active_websockets.remove(ws)
+
+def get_state_manager() -> CivilizationStateManager:
+    return CivilizationStateManager()

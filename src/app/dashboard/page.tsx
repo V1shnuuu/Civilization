@@ -9,19 +9,12 @@ import { OrganismInspector } from '@/components/dashboard/OrganismInspector';
 import { StatsBar } from '@/components/dashboard/StatsBar';
 import { EventLog } from '@/components/dashboard/EventLog';
 import { useSimulation } from '@/hooks/useSimulation';
+import { simulateMission } from '@/lib/simulation/missionSimulator';
 
 export default function DashboardPage() {
-  const [missionGoal, setMissionGoal] = useState('Design a climate-resilient smart city');
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const stored = sessionStorage.getItem('genesis-mission');
-      if (stored) setMissionGoal(stored);
-    }
-  }, []);
-
   const {
     organisms,
+    colonies,
     connections,
     events,
     stats,
@@ -30,7 +23,14 @@ export default function DashboardPage() {
     isPaused,
     selectOrganism,
     togglePause,
-  } = useSimulation(missionGoal);
+  } = useSimulation();
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && mission.status === 'initializing') {
+      const stored = sessionStorage.getItem('genesis-mission') || 'Design a climate-resilient smart city';
+      simulateMission(stored);
+    }
+  }, [mission.status]);
 
   return (
     <motion.div
@@ -58,6 +58,7 @@ export default function DashboardPage() {
         <div className="flex-1 min-w-0 relative">
           <CivilizationGraph
             organisms={organisms}
+            colonies={colonies}
             connections={connections}
             onSelectOrganism={selectOrganism}
           />
@@ -71,9 +72,6 @@ export default function DashboardPage() {
 
       {/* Bottom Stats */}
       <StatsBar stats={stats} />
-
-      {/* Floating Event Log */}
-      <EventLog events={events} />
     </motion.div>
   );
 }

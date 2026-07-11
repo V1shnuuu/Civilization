@@ -30,14 +30,28 @@ export const COLORS = {
 // ── Node Status Colors ──────────────────────────────
 export const STATUS_COLORS: Record<NodeStatus, { bg: string; glow: string; label: string }> = {
   idle: { bg: '#4b5563', glow: 'rgba(75, 85, 99, 0.5)', label: 'Idle' },
-  working: { bg: '#3b82f6', glow: 'rgba(59, 130, 246, 0.5)', label: 'Working' },
+  working: { bg: '#22c55e', glow: 'rgba(34, 197, 94, 0.5)', label: 'Working' },
   leader: { bg: '#f59e0b', glow: 'rgba(245, 158, 11, 0.5)', label: 'Leader' },
   sleeping: { bg: '#8b5cf6', glow: 'rgba(139, 92, 246, 0.5)', label: 'Sleeping' },
   learning: { bg: '#10b981', glow: 'rgba(16, 185, 129, 0.5)', label: 'Learning' },
+  thinking: { bg: '#3b82f6', glow: 'rgba(59, 130, 246, 0.5)', label: 'Thinking' },
+  collaborating: { bg: '#a855f7', glow: 'rgba(168, 85, 247, 0.5)', label: 'Collaborating' },
+  completed: { bg: '#06b6d4', glow: 'rgba(6, 182, 212, 0.5)', label: 'Completed' },
 } as const;
 
 // ── Event Colors ────────────────────────────────────
 export const EVENT_COLORS: Record<string, string> = {
+  MissionStarted: '#ec4899',
+  ResearchStarted: '#06b6d4',
+  ResearchCompleted: '#06b6d4',
+  LeaderPromoted: '#f59e0b',
+  OrganismSpawned: '#10b981',
+  OrganismRetired: '#f43f5e',
+  MutationOccurred: '#8b5cf6',
+  ColonyCreated: '#3b82f6',
+  TaskAssigned: '#a855f7',
+  MissionCompleted: '#ec4899',
+  OrganismStateChanged: '#6b7280',
   birth: '#10b981',
   death: '#f43f5e',
   mutation: '#8b5cf6',

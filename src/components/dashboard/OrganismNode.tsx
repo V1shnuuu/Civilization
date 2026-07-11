@@ -27,6 +27,8 @@ function OrganismNodeComponent({ data, selected }: OrganismNodeProps) {
     if (status === 'working') return '2s';
     if (status === 'leader') return '1.5s';
     if (status === 'learning') return '2.5s';
+    if (status === 'thinking') return '0.8s'; // fast pulse
+    if (status === 'collaborating') return '1.2s';
     return '4s';
   }, [status]);
 

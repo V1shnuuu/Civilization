@@ -1,114 +1,71 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import type { Organism, TimelineEvent, CivilizationStats, Mission } from '@/types';
+import { useState, useEffect, useCallback, useContext } from 'react';
+import type { Organism } from '@/types';
+import { CivilizationContext } from '@/context/CivilizationContext';
 
-// Default initial state while connecting
-const DEFAULT_STATS: CivilizationStats = {
-  population: 0,
-  births: 0,
-  deaths: 0,
-  activeColonies: 0,
-  evolutionScore: 0,
-  avgReputation: 0,
-  successRate: 0,
-};
+export function useSimulation() {
+  const context = useContext(CivilizationContext);
+  
+  if (!context) {
+    throw new Error('useSimulation must be used within a CivilizationProvider');
+  }
 
-const DEFAULT_MISSION: Mission = {
-  goal: '',
-  status: 'initializing',
-  generation: 1,
-  population: 0,
-  evolutionScore: 0,
-};
-
-export function useSimulation(missionGoal: string) {
-  const [organisms, setOrganisms] = useState<Organism[]>([]);
-  const [connections, setConnections] = useState<{ id: string; source: string; target: string }[]>([]);
-  const [events, setEvents] = useState<TimelineEvent[]>([]);
-  const [stats, setStats] = useState<CivilizationStats>(DEFAULT_STATS);
-  const [mission, setMission] = useState<Mission>({ ...DEFAULT_MISSION, goal: missionGoal });
+  const { state, isPaused, togglePause } = context;
+  
   const [selectedOrganism, setSelectedOrganism] = useState<Organism | null>(null);
-  
-  const [isPaused, setIsPaused] = useState(false);
-  const [isConnected, setIsConnected] = useState(false);
-  
-  const wsRef = useRef<WebSocket | null>(null);
+  const [connections, setConnections] = useState<{ id: string; source: string; target: string }[]>([]);
 
-  // Initialize connection and WebSocket
+  // Keep selected organism updated when its data changes in global state
   useEffect(() => {
-    // 1. Send mission start
-    fetch('http://localhost:8000/mission/start', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ goal: missionGoal })
-    }).catch(err => console.error("Failed to start mission on backend", err));
-
-    // 2. Connect WebSocket
-    const ws = new WebSocket('ws://localhost:8000/ws');
-    wsRef.current = ws;
-
-    ws.onopen = () => {
-      setIsConnected(true);
-      console.log('Connected to OpenSwarm Backend');
-    };
-
-    ws.onmessage = (event) => {
-      // If paused, ignore updates to freeze the UI
-      if (isPaused) return;
-
-      try {
-        const state = JSON.parse(event.data);
-        
-        setOrganisms(state.organisms || []);
-        setConnections(state.connections || []);
-        setEvents(state.events || []);
-        if (state.stats) setStats(state.stats);
-        if (state.mission) setMission(state.mission);
-        
-        // Update selected organism to reflect backend changes
-        setSelectedOrganism(current => {
-          if (!current) return null;
-          const updated = state.organisms.find((o: Organism) => o.id === current.id);
-          return updated ? { ...updated } : current;
-        });
-        
-      } catch (err) {
-        console.error("Failed to parse WebSocket message", err);
+    if (selectedOrganism) {
+      const updated = state.organisms.find(o => o.id === selectedOrganism.id);
+      if (updated) {
+        setSelectedOrganism({ ...updated });
       }
-    };
+    }
+  }, [state.organisms]);
 
-    ws.onclose = () => {
-      setIsConnected(false);
-      console.log('Disconnected from OpenSwarm Backend');
-    };
-
-    return () => {
-      ws.close();
-    };
-  }, [missionGoal, isPaused]);
+  // Compute connections from parentId/childrenIds
+  useEffect(() => {
+    const newConnections: { id: string; source: string; target: string }[] = [];
+    state.organisms.forEach(org => {
+      org.childrenIds.forEach(childId => {
+        newConnections.push({
+          id: `${org.id}-${childId}`,
+          source: org.id,
+          target: childId
+        });
+      });
+      if (org.parentId) {
+        newConnections.push({
+          id: `${org.parentId}-${org.id}`,
+          source: org.parentId,
+          target: org.id
+        });
+      }
+    });
+    
+    // Deduplicate connections
+    const unique = Array.from(new Map(newConnections.map(item => [item.id, item])).values());
+    setConnections(unique);
+  }, [state.organisms]);
 
   const selectOrganism = useCallback((id: string) => {
-    setOrganisms(current => {
-      const found = current.find(o => o.id === id);
-      if (found) setSelectedOrganism({ ...found });
-      return current;
-    });
-  }, []);
-
-  const togglePause = useCallback(() => {
-    setIsPaused(prev => !prev);
-  }, []);
+    const found = state.organisms.find(o => o.id === id);
+    if (found) setSelectedOrganism({ ...found });
+  }, [state.organisms]);
 
   return {
-    organisms,
+    organisms: state.organisms,
+    colonies: state.colonies,
     connections,
-    events,
-    stats,
-    mission,
+    events: state.timelineEvents,
+    stats: state.statistics,
+    mission: state.mission,
     selectedOrganism,
     isPaused,
-    isConnected,
+    isConnected: true, // Mocked to true since it's local
     selectOrganism,
     togglePause,
   };

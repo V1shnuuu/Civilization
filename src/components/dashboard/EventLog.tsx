@@ -25,11 +25,11 @@ export function EventLog({ events }: EventLogProps) {
   if (!isOpen) {
     return (
       <motion.button
-        className="fixed bottom-20 right-6 z-40 p-3 rounded-xl glass-card cursor-pointer"
+        className="w-full p-3 rounded-xl glass-card cursor-pointer flex items-center justify-center mt-auto"
         onClick={() => setIsOpen(true)}
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        initial={{ opacity: 0, scale: 0.8 }}
+        whileHover={{ scale: 1.02 }}
+        whileTap={{ scale: 0.98 }}
+        initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
       >
         <Terminal className="w-4 h-4 text-white/50" />
@@ -39,8 +39,8 @@ export function EventLog({ events }: EventLogProps) {
 
   return (
     <motion.div
-      className="fixed bottom-20 right-6 z-40 w-96 max-w-[calc(100vw-3rem)]"
-      initial={{ opacity: 0, y: 20, scale: 0.95 }}
+      className="w-full shrink-0"
+      initial={{ opacity: 0, y: 10, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.3 }}
     >

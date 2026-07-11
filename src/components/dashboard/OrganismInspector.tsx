@@ -68,11 +68,11 @@ export function OrganismInspector({ organism }: OrganismInspectorProps) {
                 </h4>
               </div>
               <div className="space-y-3">
-                <DNABar label="Curiosity" value={organism.dna.curiosity} color="#3b82f6" delay={0.05} />
-                <DNABar label="Creativity" value={organism.dna.creativity} color="#8b5cf6" delay={0.1} />
-                <DNABar label="Leadership" value={organism.dna.leadership} color="#f59e0b" delay={0.15} />
-                <DNABar label="Memory" value={organism.dna.memory} color="#06b6d4" delay={0.2} />
-                <DNABar label="Logic" value={organism.dna.logic} color="#10b981" delay={0.25} />
+                <DNABar label="Curiosity" value={organism.curiosity} color="#3b82f6" delay={0.05} />
+                <DNABar label="Creativity" value={organism.creativity} color="#8b5cf6" delay={0.1} />
+                <DNABar label="Leadership" value={organism.leadership} color="#f59e0b" delay={0.15} />
+                <DNABar label="Memory" value={organism.memory} color="#06b6d4" delay={0.2} />
+                <DNABar label="Logic" value={organism.logic} color="#10b981" delay={0.25} />
               </div>
             </GlassCard>
 
@@ -96,10 +96,10 @@ export function OrganismInspector({ organism }: OrganismInspectorProps) {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <Shield className="w-3 h-3 text-white/30" />
-                    <span className="text-[11px] text-white/40">Parents</span>
+                    <span className="text-[11px] text-white/40">Parent</span>
                   </div>
                   <span className="text-[11px] font-mono text-white/50">
-                    {organism.parents.length > 0 ? organism.parents.join(', ') : 'None'}
+                    {organism.parentId ? organism.parentId : 'None'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -108,7 +108,7 @@ export function OrganismInspector({ organism }: OrganismInspectorProps) {
                     <span className="text-[11px] text-white/40">Children</span>
                   </div>
                   <span className="text-[11px] font-mono text-white/50">
-                    {organism.children.length}
+                    {organism.childrenIds.length}
                   </span>
                 </div>
                 <div className="h-px bg-white/[0.04]" />

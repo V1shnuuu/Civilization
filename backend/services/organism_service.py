@@ -3,15 +3,13 @@ from backend.swarm.state_manager import CivilizationStateManager
 from backend.models.civilization import Organism, OrganismDNA
 from backend.services.event_service import create_event
 
-state_manager = CivilizationStateManager()
-
 ROLES = ['Explorer', 'Builder', 'Healer', 'Strategist', 'Architect', 'Guardian', 'Navigator']
 TASKS = ['Mapping territory', 'Gathering energy', 'Optimizing pathways', 'Defending colony', 'Analyzing data', 'Restoring nodes', 'Idle']
 
-async def spawn_organism(name: str = None) -> Organism:
+async def spawn_organism(manager: CivilizationStateManager, name: str = None) -> Organism:
     """Spawns a new organism into the civilization."""
-    async with state_manager.lock:
-        gen = state_manager.mission.generation
+    async with manager.lock:
+        gen = manager.mission.generation
         
         dna = OrganismDNA(
             curiosity=random.randint(10, 100),
@@ -32,42 +30,58 @@ async def spawn_organism(name: str = None) -> Organism:
             y=random.uniform(-400, 400)
         )
         
-        state_manager.organisms[org.id] = org
-        state_manager.stats.population += 1
-        state_manager.stats.births += 1
+        manager.organisms[org.id] = org
+        manager.stats.population += 1
+        manager.stats.births += 1
         
-    await create_event(f"New organism spawned: {org.name}", "birth")
+    await create_event(f"New organism spawned: {org.name}", "birth", manager)
     return org
 
-async def remove_organism(org_id: str):
+async def remove_organism(org_id: str, manager: CivilizationStateManager):
     """Removes an organism from the civilization."""
-    async with state_manager.lock:
-        if org_id in state_manager.organisms:
-            org = state_manager.organisms.pop(org_id)
-            state_manager.stats.population -= 1
-            state_manager.stats.deaths += 1
+    async with manager.lock:
+        if org_id in manager.organisms:
+            org = manager.organisms.pop(org_id)
+            manager.stats.population -= 1
+            manager.stats.deaths += 1
             
-            await create_event(f"Organism disappeared: {org.name}", "death")
-            await state_manager.broadcast()
+            await create_event(f"Organism disappeared: {org.name}", "death", manager)
+            await manager.broadcast()
 
-async def promote_leader(org_id: str):
+async def promote_leader(org_id: str, manager: CivilizationStateManager):
     """Promotes an organism to leader status."""
-    async with state_manager.lock:
-        if org_id in state_manager.organisms:
-            org = state_manager.organisms[org_id]
+    async with manager.lock:
+        if org_id in manager.organisms:
+            org = manager.organisms[org_id]
             org.status = 'leader'
             org.reputation = min(100, org.reputation + 25)
             
-            await create_event(f"{org.name} emerged as a leader", "leader")
-            await state_manager.broadcast()
+            await create_event(f"{org.name} emerged as a leader", "leader", manager)
+            await manager.broadcast()
 
-async def update_organism(org_id: str, updates: dict):
+async def update_organism(org_id: str, updates: dict, manager: CivilizationStateManager):
     """Updates arbitrary fields on an organism."""
-    async with state_manager.lock:
-        if org_id in state_manager.organisms:
-            org = state_manager.organisms[org_id]
+    async with manager.lock:
+        if org_id in manager.organisms:
+            org = manager.organisms[org_id]
             for key, value in updates.items():
                 if hasattr(org, key):
                     setattr(org, key, value)
                     
-            await state_manager.broadcast()
+            await manager.broadcast()
+
+async def change_reputation(org_id: str, delta: int, manager: CivilizationStateManager):
+    """Changes the reputation of an organism."""
+    async with manager.lock:
+        if org_id in manager.organisms:
+            org = manager.organisms[org_id]
+            org.reputation = max(0, min(100, org.reputation + delta))
+            await manager.broadcast()
+
+async def update_task(org_id: str, new_task: str, manager: CivilizationStateManager):
+    """Updates the task of an organism."""
+    async with manager.lock:
+        if org_id in manager.organisms:
+            org = manager.organisms[org_id]
+            org.currentTask = new_task
+            await manager.broadcast()

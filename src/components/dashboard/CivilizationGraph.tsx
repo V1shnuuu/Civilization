@@ -10,22 +10,26 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { OrganismNode } from './OrganismNode';
+import { ColonyNode } from './ColonyNode';
 import { ParticleField } from '@/components/ui/ParticleField';
-import type { Organism } from '@/types';
+import type { Organism, Colony } from '@/types';
 
 interface CivilizationGraphProps {
   organisms: Organism[];
+  colonies: Colony[];
   connections: { id: string; source: string; target: string }[];
   onSelectOrganism: (id: string) => void;
 }
 
 const nodeTypes = {
   organism: OrganismNode,
+  colony: ColonyNode,
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 } as any;
 
 export function CivilizationGraph({
   organisms,
+  colonies,
   connections,
   onSelectOrganism,
 }: CivilizationGraphProps) {
@@ -33,9 +37,23 @@ export function CivilizationGraph({
   const [displayEdges, setDisplayEdges] = useState<Edge[]>([]);
   const initialFitDone = useRef(false);
 
-  // Sync organisms → nodes
+  // Sync organisms + colonies → nodes
   useEffect(() => {
-    const nodes: Node[] = organisms.map((org) => ({
+    const colonyNodes: Node[] = colonies.map((c) => ({
+      id: c.id,
+      type: 'colony',
+      position: { x: c.x, y: c.y },
+      data: {
+        name: c.name,
+        type: c.type,
+        progress: c.progress,
+        confidence: c.confidence,
+      },
+      draggable: false,
+      zIndex: -1, // Render colonies behind organisms
+    }));
+
+    const organismNodes: Node[] = organisms.map((org) => ({
       id: org.id,
       type: 'organism',
       position: { x: org.x, y: org.y },
@@ -47,9 +65,11 @@ export function CivilizationGraph({
         role: org.role,
       },
       draggable: true,
+      zIndex: 10,
     }));
-    setDisplayNodes(nodes);
-  }, [organisms]);
+    
+    setDisplayNodes([...colonyNodes, ...organismNodes]);
+  }, [organisms, colonies]);
 
   // Sync connections → edges
   useEffect(() => {

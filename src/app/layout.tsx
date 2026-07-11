@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { CivilizationProvider } from "@/context/CivilizationContext";
 
 const inter = Inter({
   variable: "--font-sans",
@@ -32,7 +33,9 @@ export default function RootLayout({
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#050505] text-[#f0f0f0]">
-        {children}
+        <CivilizationProvider>
+          {children}
+        </CivilizationProvider>
       </body>
     </html>
   );

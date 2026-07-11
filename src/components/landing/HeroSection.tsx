@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
 import { GlowButton } from '@/components/ui/GlowButton';
 import { ParticleField } from '@/components/ui/ParticleField';
+import { simulateMission } from '@/lib/simulation/missionSimulator';
 
 export function HeroSection() {
   const [goal, setGoal] = useState('');
@@ -17,6 +18,7 @@ export function HeroSection() {
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('genesis-mission', mission);
     }
+    simulateMission(mission);
     router.push('/dashboard');
   };
 
